@@ -68,12 +68,13 @@ final class ControlRitmo: ObservableObject {
 			guard let self else { return }
 			self.sesion = nil
 			guard let reproductor else { return }
-			self.sesion = CapturaRitmo(bundle: reproductor.bundle) { [weak self] muestra in
+			self.sesion = CapturaRitmo(bundle: reproductor.bundle) { [weak self] muestras in
 				DispatchQueue.main.async {
 					guard let self, self.generacion == intento else { return }
-					if !self.recibiendoAudio && muestra.nivel > 0.002 { self.recibiendoAudio = true }
-					let recientes = self.traza.muestras.drop(while: { muestra.instante - $0.instante > 2.4 })
-					self.traza.muestras = Array(recientes) + [muestra]
+					if !self.recibiendoAudio && muestras.suffix(2).contains(where: { $0.nivel > 0.002 }) {
+						self.recibiendoAudio = true
+					}
+					self.traza.muestras = muestras
 				}
 			}
 			if self.sesion == nil {
@@ -89,7 +90,7 @@ final class ControlRitmo: ObservableObject {
 private final class CapturaRitmo {
 	private var cerrar: (() -> Void)?
 
-	init?(bundle: String, recibir: @escaping (MuestraRitmo) -> Void) {
+	init?(bundle: String, recibir: @escaping ([MuestraRitmo]) -> Void) {
 		guard #available(macOS 14.2, *) else { return nil }
 		let procesos = Self.procesos(bundle: bundle)
 		guard !procesos.isEmpty else { return nil }
@@ -125,6 +126,8 @@ private final class CapturaRitmo {
 		}
 
 		let detector = DetectorRitmo()
+		var historial: [MuestraRitmo] = []
+		var pendienteDeMostrar = false
 		let frecuencia = formato.mSampleRate
 		var lectura: AudioDeviceIOProcID?
 		let cola = DispatchQueue(label: "notchito.ritmo.muestras", qos: .userInitiated)
@@ -133,7 +136,14 @@ private final class CapturaRitmo {
 			let cantidad = Int(entrada.pointee.mBuffers.mDataByteSize) / MemoryLayout<Float>.stride
 			let muestras = UnsafeBufferPointer(start: datos.assumingMemoryBound(to: Float.self), count: cantidad)
 			if let muestra = detector.medir(muestras, frecuencia: frecuencia, ahora: ProcessInfo.processInfo.systemUptime) {
-				recibir(muestra)
+				historial.append(muestra)
+				// Conserva todos los golpes y entrega dos muestras juntas a la interfaz.
+				pendienteDeMostrar.toggle()
+				if !pendienteDeMostrar {
+					let recientes = historial.drop(while: { muestra.instante - $0.instante > 2.4 })
+					historial.removeFirst(historial.count - recientes.count)
+					recibir(historial)
+				}
 			}
 		}
 		guard creado == noErr, let lectura, AudioDeviceStart(dispositivo, lectura) == noErr else {

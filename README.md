@@ -1,6 +1,10 @@
 # Notchito
 
-**Un compañero en el notch de tu Mac.** Pasá el cursor por la cámara para ver qué está sonando, consultar tu agenda o arrancar un bloque de concentración con Vader. Cuando cerrás el panel, lo esencial queda a la vista en una franja compacta.
+**Vader se mudó al notch de tu Mac.** Poné un tema, arrancá un Pomodoro o recuperá un archivo con solo acercarte al borde de la pantalla. Y cuando vuelvas de una pausa, capaz Vader te está esperando.
+
+[⬇️ Descargar Notchito](https://github.com/agustinraggi/notchtito/releases/latest)
+
+![Vista de referencia de Notchito con Vader, el pulso musical y el Pomodoro](docs/notchito-preview.png)
 
 ## Qué podés hacer
 
@@ -34,3 +38,14 @@ Pasá el cursor por el notch para abrir el panel. Tocá el casco para ver a Vade
 ## En segundo plano
 
 Notchito recibe los cambios de reproducción de Spotify y Música mediante eventos de macOS. La cámara se activa al abrir su pestaña y el monitor solo consulta la lista de procesos con el panel **Sistema** abierto. Al pausar la música, el pulso deja de capturar audio.
+
+### Consumo medido
+
+Prueba local de 20 segundos por condición en una Mac con Apple M5, 16 GB de RAM y macOS 27.2.1. El notch estuvo cerrado en todas las muestras y se usó la misma canción para ambas pruebas con Spotify. La CPU corresponde al promedio sobre un núcleo y la memoria es la mediana del RSS de Notchito.
+
+| Condición | CPU 3.0.1 | CPU 3.0.2 | Memoria 3.0.1 | Memoria 3.0.2 |
+| --- | ---: | ---: | ---: | ---: |
+| Reposo, Spotify pausado | 0,00 % | 0,05 % | 93,2 MiB | 93,4 MiB |
+| Spotify con pulso activo | 5,05 % | 0,69 % | 118,4 MiB | 105,3 MiB |
+
+El pulso actualiza su propia capa de Core Animation. El detector conserva la frecuencia de análisis y agrupa dos muestras por actualización visual. Las cifras corresponden al proceso de Notchito en esa prueba.
