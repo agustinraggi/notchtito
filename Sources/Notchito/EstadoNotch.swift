@@ -86,7 +86,6 @@ final class EstadoNotch: ObservableObject {
 
 	static let ala: CGFloat = 38
 	static let anchoPulso: CGFloat = 34
-	static let anchoPortada: CGFloat = 27
 	static let espacioAla: CGFloat = 4
 	static let anchoBotonPestana: CGFloat = 21
 	static let espacioPestanas: CGFloat = 2
@@ -115,9 +114,9 @@ final class EstadoNotch: ObservableObject {
 
 	func anchoAla(reproduciendo: Bool) -> CGFloat {
 		let mascota: CGFloat = mascotaVisible ? Self.ala : 0
-		if avisoMusical { return mascota + Self.anchoPortada + 96 }
+		if avisoMusical { return mascota + 104 }
 		if reproduciendo {
-			let izquierda = mascota + Self.anchoPortada
+			let izquierda = mascota
 			let derecha = Self.anchoPulso + (pomodoro.fase.visible ? Self.ala + Self.espacioAla : 0)
 			return max(izquierda, derecha)
 		}

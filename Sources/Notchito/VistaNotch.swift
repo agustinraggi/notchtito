@@ -150,11 +150,6 @@ struct VistaNotch: View {
 		HStack(spacing: 0) {
 			HStack(spacing: 0) {
 				if estado.mascotaVisible { mascota.frame(width: EstadoNotch.ala) }
-				if musicaEnAlas {
-					PortadaMusical(imagen: musica.portada, tamano: min(21, estado.altoNotch - 6), radio: 5)
-						.frame(width: EstadoNotch.anchoPortada, alignment: estado.mascotaVisible ? .leading : .center)
-						.transition(.opacity.combined(with: .scale(scale: 0.6)))
-				}
 				if let aviso = estado.aviso, estado.avisoMusical {
 					VStack(alignment: .leading, spacing: 0) {
 						Text(aviso.titulo).font(.system(size: 10, weight: .semibold))
