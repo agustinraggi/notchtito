@@ -64,12 +64,10 @@ struct VistaNotch: View {
 
 	private var alto: CGFloat {
 		if estado.expandido { return tamanoExpandido.height }
-		return (avisoInferior == nil ? estado.altoNotch : estado.altoAviso) + altoPulso
+		return avisoInferior == nil ? estado.altoNotch : estado.altoAviso
 	}
 
-	private var altoPulso: CGFloat {
-		estado.tieneNotch && musica.reproduciendo ? EstadoNotch.altoPulso : 0
-	}
+	private var musicaEnAlas: Bool { musica.reproduciendo || estado.avisoMusical }
 
 	private var avisoInferior: Aviso? { estado.avisoMusical ? nil : estado.aviso }
 
@@ -116,10 +114,6 @@ struct VistaNotch: View {
 					VStack(spacing: 0) {
 						alas
 							.frame(height: estado.altoNotch)
-						if altoPulso > 0 {
-							PulsoMusical(traza: ritmo.traza)
-								.frame(width: min(estado.anchoNotch, 112), height: altoPulso)
-						}
 						if let aviso = avisoInferior {
 							filaAviso(aviso)
 								.frame(height: 40)
@@ -156,6 +150,11 @@ struct VistaNotch: View {
 		HStack(spacing: 0) {
 			HStack(spacing: 0) {
 				if estado.mascotaVisible { mascota.frame(width: EstadoNotch.ala) }
+				if musicaEnAlas {
+					PortadaMusical(imagen: musica.portada, tamano: min(21, estado.altoNotch - 6), radio: 5)
+						.frame(width: EstadoNotch.anchoPortada, alignment: estado.mascotaVisible ? .leading : .center)
+						.transition(.opacity.combined(with: .scale(scale: 0.6)))
+				}
 				if let aviso = estado.aviso, estado.avisoMusical {
 					VStack(alignment: .leading, spacing: 0) {
 						Text(aviso.titulo).font(.system(size: 10, weight: .semibold))
@@ -173,25 +172,23 @@ struct VistaNotch: View {
 
 			Color.clear
 				.frame(width: estado.anchoNotch)
-				.overlay {
-					if !estado.tieneNotch && musica.reproduciendo {
-						PulsoMusical(traza: ritmo.traza)
-							.frame(width: min(estado.anchoNotch, 90), height: 13)
-					}
-				}
 
-			HStack(spacing: 3) {
-				if !musica.reproduciendo && !estado.avisoMusical && !pomodoro.fase.visible && estado.mascotaVisible {
+			HStack(spacing: 0) {
+				if musicaEnAlas {
+					PulsoMusical(traza: ritmo.traza)
+						.frame(width: EstadoNotch.anchoPulso - 6, height: min(16, estado.altoNotch - 10))
+						.padding(.leading, 6)
+						.transition(.opacity)
+				}
+				Spacer(minLength: 0)
+				if !musicaEnAlas && !pomodoro.fase.visible && estado.mascotaVisible {
 					indicadorColapsado
 						.frame(width: EstadoNotch.ala)
 				}
 				if pomodoro.fase.visible {
 					CuentaPomodoro(fase: pomodoro.fase, compacta: true)
 						.frame(width: EstadoNotch.ala)
-				}
-				if musica.reproduciendo || estado.avisoMusical {
-					PortadaMusical(imagen: musica.portada, tamano: min(21, estado.altoNotch - 4), radio: 5)
-						.padding(.trailing, 3)
+						.padding(.leading, musicaEnAlas ? EstadoNotch.espacioAla : 0)
 				}
 			}
 			.frame(width: estado.anchoAla(reproduciendo: musica.reproduciendo), alignment: .trailing)

@@ -25,6 +25,8 @@ final class ControlCamara: NSObject, ObservableObject, AVCapturePhotoCaptureDele
 	private let cola = DispatchQueue(label: "notchito.camara", qos: .userInitiated)
 	private var configurada = false
 	private var quiereEncendida = false
+	private var espejoPorFoto: [Int64: Bool] = [:]
+	private let cerrojoEspejo = NSLock()
 	private var turnoCuenta = 0
 
 	var ocupada: Bool { cuentaRegresiva != nil }
@@ -42,11 +44,11 @@ final class ControlCamara: NSObject, ObservableObject, AVCapturePhotoCaptureDele
 	}
 
 	func encender() {
-		quiereEncendida = true
 		actualizarAcceso()
 		guard acceso == .concedido else { return }
 		cola.async { [weak self] in
-			guard let self, self.quiereEncendida else { return }
+			guard let self else { return }
+			self.quiereEncendida = true
 			if !self.configurada { self.configurar() }
 			guard self.configurada else { return }
 			if !self.sesion.isRunning { self.sesion.startRunning() }
@@ -55,12 +57,13 @@ final class ControlCamara: NSObject, ObservableObject, AVCapturePhotoCaptureDele
 	}
 
 	func apagar() {
-		quiereEncendida = false
 		turnoCuenta += 1
 		cuentaRegresiva = nil
 		activa = false
 		cola.async { [weak self] in
-			guard let self, !self.quiereEncendida, self.sesion.isRunning else { return }
+			guard let self else { return }
+			self.quiereEncendida = false
+			guard self.sesion.isRunning else { return }
 			self.sesion.stopRunning()
 		}
 	}
@@ -121,18 +124,20 @@ final class ControlCamara: NSObject, ObservableObject, AVCapturePhotoCaptureDele
 		destello = true
 		NSSound(named: "Pop")?.play()
 		DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in self?.destello = false }
+		let espejar = espejo
 		cola.async { [weak self] in
-			guard let self, self.sesion.isRunning else { return }
+			guard let self, self.quiereEncendida, self.sesion.isRunning else { return }
 			let ajustes = self.salida.availablePhotoCodecTypes.contains(.jpeg)
 				? AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
 				: AVCapturePhotoSettings()
+			self.cerrojoEspejo.withLock { self.espejoPorFoto[ajustes.uniqueID] = espejar }
 			self.salida.capturePhoto(with: ajustes, delegate: self)
 		}
 	}
 
 	func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+		let espejar = cerrojoEspejo.withLock { espejoPorFoto.removeValue(forKey: photo.resolvedSettings.uniqueID) } ?? true
 		guard error == nil, let datos = photo.fileDataRepresentation() else { return }
-		let espejar = espejo
 		let formato = DateFormatter()
 		formato.locale = Locale(identifier: "es_AR")
 		formato.dateFormat = "yyyy-MM-dd 'a las' HH.mm.ss"

@@ -459,7 +459,7 @@ final class Aplicacion: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
 	private func ubicarSensor() {
 		guard let marco = pantalla?.frame else { return }
-		let alto = estado.altoNotch + (estado.tieneNotch && musica.reproduciendo ? EstadoNotch.altoPulso : 0)
+		let alto = estado.altoNotch
 		let ancho = estado.anchoColapsado(reproduciendo: musica.reproduciendo)
 		sensor.setFrame(
 			NSRect(x: marco.midX - ancho / 2, y: marco.maxY - alto, width: ancho, height: alto),

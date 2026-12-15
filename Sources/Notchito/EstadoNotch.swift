@@ -85,7 +85,9 @@ final class EstadoNotch: ObservableObject {
 	let pomodoro = ControlPomodoro()
 
 	static let ala: CGFloat = 38
-	static let altoPulso: CGFloat = 9
+	static let anchoPulso: CGFloat = 34
+	static let anchoPortada: CGFloat = 27
+	static let espacioAla: CGFloat = 4
 	static let anchoBotonPestana: CGFloat = 21
 	static let espacioPestanas: CGFloat = 2
 	static let margenEncabezado: CGFloat = 8
@@ -112,9 +114,14 @@ final class EstadoNotch: ObservableObject {
 	var avisoMusical: Bool { aviso?.tipo == .musica }
 
 	func anchoAla(reproduciendo: Bool) -> CGFloat {
-		if avisoMusical { return 104 }
-		if reproduciendo && pomodoro.fase.visible { return Self.ala + 26 }
-		return mascotaVisible || pomodoro.fase.visible || reproduciendo ? Self.ala : 0
+		let mascota: CGFloat = mascotaVisible ? Self.ala : 0
+		if avisoMusical { return mascota + Self.anchoPortada + 96 }
+		if reproduciendo {
+			let izquierda = mascota + Self.anchoPortada
+			let derecha = Self.anchoPulso + (pomodoro.fase.visible ? Self.ala + Self.espacioAla : 0)
+			return max(izquierda, derecha)
+		}
+		return mascotaVisible || pomodoro.fase.visible ? Self.ala : 0
 	}
 
 	var altoAviso: CGFloat { altoNotch + 40 }

@@ -31,7 +31,7 @@ final class VistaPulso: NSView {
 		wantsLayer = true
 		linea.fillColor = nil
 		linea.strokeColor = NSColor.white.cgColor
-		linea.lineWidth = 1.15
+		linea.lineWidth = 1.4
 		linea.lineCap = .round
 		linea.lineJoin = .round
 		degradado.startPoint = CGPoint(x: 0, y: 0.5)
@@ -62,32 +62,42 @@ final class VistaPulso: NSView {
 	private func dibujar() {
 		let tamano = bounds.size
 		guard tamano.width > 0, tamano.height > 0 else { return }
-		let eje = tamano.height * 0.43
+		let eje = tamano.height / 2
+		let amplitud = tamano.height * 0.45
 		let ruta = CGMutablePath()
-		ruta.move(to: CGPoint(x: 0, y: eje))
 		let activa = !reducirMovimiento && !muestras.isEmpty
+		var puntos = [CGPoint(x: 0, y: eje)]
 		if activa, let fin = muestras.last?.instante {
 			for (indice, muestra) in muestras.enumerated() {
-				let x = tamano.width * (1 - (fin - muestra.instante) / 2.4)
-				let direccion = indice.isMultiple(of: 2) ? 1.0 : -1.0
-				let y = eje + direccion * CGFloat(muestra.nivel) * tamano.height * 0.32
-				if muestra.golpe {
-					ruta.addLine(to: CGPoint(x: max(0, x - 3), y: eje))
-					ruta.addLine(to: CGPoint(x: max(0, x - 1.5), y: tamano.height * 0.82))
-					ruta.addLine(to: CGPoint(x: x, y: tamano.height * 0.14))
-				} else {
-					ruta.addLine(to: CGPoint(x: x, y: y))
-				}
+				let x = tamano.width * CGFloat(1 - (fin - muestra.instante) / 2.4)
+				guard x > 0 else { continue }
+				let direccion: CGFloat = indice.isMultiple(of: 2) ? 1 : -1
+				let fuerza = min(1, CGFloat(muestra.nivel) * (muestra.golpe ? 1.8 : 1))
+				puntos.append(CGPoint(x: x, y: eje + direccion * fuerza * amplitud))
 			}
-		} else {
-			ruta.addLine(to: CGPoint(x: tamano.width, y: eje))
 		}
+		puntos.append(CGPoint(x: tamano.width, y: eje))
+		ruta.move(to: puntos[0])
+		for indice in 1..<puntos.count {
+			let anterior = puntos[indice - 1]
+			let actual = puntos[indice]
+			let medio = CGPoint(x: (anterior.x + actual.x) / 2, y: (anterior.y + actual.y) / 2)
+			ruta.addQuadCurve(to: medio, control: anterior)
+		}
+		ruta.addLine(to: puntos[puntos.count - 1])
 		CATransaction.begin()
 		CATransaction.setDisableActions(true)
 		linea.path = ruta
 		if estiloActivo != activa {
 			estiloActivo = activa
-			degradado.colors = [verde.withAlphaComponent(0.12).cgColor, verde.withAlphaComponent(activa ? 1 : 0.38).cgColor]
+			let intensidad: CGFloat = activa ? 1 : 0.38
+			degradado.colors = [
+				verde.withAlphaComponent(0).cgColor,
+				verde.withAlphaComponent(0.55 * intensidad).cgColor,
+				verde.withAlphaComponent(intensidad).cgColor,
+				verde.withAlphaComponent(0.7 * intensidad).cgColor
+			]
+			degradado.locations = [0, 0.3, 0.85, 1]
 		}
 		CATransaction.commit()
 	}

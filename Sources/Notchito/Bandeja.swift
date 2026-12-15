@@ -45,6 +45,7 @@ final class Bandeja: ObservableObject {
 		let vivos = archivos.filter { FileManager.default.fileExists(atPath: $0.path) }
 		if vivos.count != archivos.count {
 			archivos = vivos
+			miniaturas = miniaturas.filter { vivos.contains($0.key) }
 			guardar()
 		}
 	}

@@ -145,7 +145,7 @@ final class ControlMusica: ObservableObject {
 		}
 		if let reproductor, reproductor != origen, reproduciendo, estado != "playing" { return }
 		guard estado == "playing" || estado == "paused" else { return }
-		let id = (info["Track ID"] as? String) ?? info["PersistentID"].map { "\($0)" } ?? ""
+		let id = (info["Track ID"] as? String) ?? Self.idPersistente(info["PersistentID"]) ?? ""
 		let duracion = ((info["Duration"] as? NSNumber) ?? (info["Total Time"] as? NSNumber))?.doubleValue ?? 0
 		let nueva = Cancion(
 			id: id,
@@ -267,6 +267,11 @@ final class ControlMusica: ObservableObject {
 		var error: NSDictionary?
 		let respuesta = script.executeAndReturnError(&error)
 		return error == nil ? respuesta : nil
+	}
+
+	private static func idPersistente(_ valor: Any?) -> String? {
+		guard let numero = valor as? NSNumber else { return valor.map { "\($0)" } }
+		return String(format: "%016llX", UInt64(bitPattern: numero.int64Value))
 	}
 
 	private static func reducir(_ imagen: NSImage) -> NSImage {
