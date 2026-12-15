@@ -5,43 +5,45 @@ import SwiftUI
 struct PulsoMusical: NSViewRepresentable {
 	@Environment(\.accessibilityReduceMotion) private var reducirMovimiento
 	let traza: TrazaRitmo
+	let activo: Bool
+	let pausado: Bool
 
 	func makeNSView(context: Context) -> VistaPulso {
 		VistaPulso(traza: traza)
 	}
 
 	func updateNSView(_ vista: VistaPulso, context: Context) {
-		vista.reducirMovimiento = reducirMovimiento
+		vista.configurar(activo: activo, pausado: pausado, reducirMovimiento: reducirMovimiento)
 	}
 }
 
 final class VistaPulso: NSView {
-	private let linea = CAShapeLayer()
-	private let degradado = CAGradientLayer()
-	private var muestras: [MuestraRitmo] = []
+	private static let alturasReposo: [[Double]] = [
+		[0.35, 0.8, 0.45, 0.95, 0.35],
+		[0.6, 0.3, 0.9, 0.5, 0.6],
+		[0.9, 0.55, 0.35, 0.8, 0.9],
+		[0.45, 0.95, 0.6, 0.3, 0.45],
+		[0.7, 0.4, 0.85, 0.55, 0.7]
+	]
+	private let barras = (0..<5).map { _ in CALayer() }
 	private var observacion: AnyCancellable?
-	private var estiloActivo: Bool?
-	private let verde = NSColor(red: 0.12, green: 0.84, blue: 0.38, alpha: 1)
-	var reducirMovimiento = false {
-		didSet { if oldValue != reducirMovimiento { dibujar() } }
-	}
+	private var activo = false
+	private var pausado = false
+	private var reducirMovimiento = false
+	private var enVivo = false
+	private var ultimoInstante: TimeInterval = 0
 
 	init(traza: TrazaRitmo) {
 		super.init(frame: .zero)
 		wantsLayer = true
-		linea.fillColor = nil
-		linea.strokeColor = NSColor.white.cgColor
-		linea.lineWidth = 1.4
-		linea.lineCap = .round
-		linea.lineJoin = .round
-		degradado.startPoint = CGPoint(x: 0, y: 0.5)
-		degradado.endPoint = CGPoint(x: 1, y: 0.5)
-		degradado.mask = linea
-		layer?.addSublayer(degradado)
+		let verde = NSColor(red: 0.12, green: 0.84, blue: 0.38, alpha: 1).cgColor
+		for barra in barras {
+			barra.backgroundColor = verde
+			barra.transform = CATransform3DMakeScale(1, 0.3, 1)
+			layer?.addSublayer(barra)
+		}
 		observacion = traza.$muestras.sink { [weak self] muestras in
-			guard let self else { return }
-			self.muestras = muestras
-			if !self.reducirMovimiento { self.dibujar() }
+			self?.recibir(muestras)
 		}
 	}
 
@@ -53,52 +55,73 @@ final class VistaPulso: NSView {
 		super.layout()
 		CATransaction.begin()
 		CATransaction.setDisableActions(true)
-		degradado.frame = bounds
-		linea.frame = degradado.bounds
+		let ancho: CGFloat = 3
+		let separacion: CGFloat = 2.5
+		let alto = bounds.height
+		let total = CGFloat(barras.count) * ancho + CGFloat(barras.count - 1) * separacion
+		let inicio = bounds.midX - total / 2
+		for (indice, barra) in barras.enumerated() {
+			barra.bounds = CGRect(x: 0, y: 0, width: ancho, height: alto)
+			barra.cornerRadius = ancho / 2
+			barra.position = CGPoint(x: inicio + CGFloat(indice) * (ancho + separacion) + ancho / 2, y: bounds.midY)
+		}
 		CATransaction.commit()
-		dibujar()
 	}
 
-	private func dibujar() {
-		let tamano = bounds.size
-		guard tamano.width > 0, tamano.height > 0 else { return }
-		let eje = tamano.height / 2
-		let amplitud = tamano.height * 0.45
-		let ruta = CGMutablePath()
-		let activa = !reducirMovimiento && !muestras.isEmpty
-		var puntos = [CGPoint(x: 0, y: eje)]
-		if activa, let fin = muestras.last?.instante {
-			for (indice, muestra) in muestras.enumerated() {
-				let x = tamano.width * CGFloat(1 - (fin - muestra.instante) / 2.4)
-				guard x > 0 else { continue }
-				let direccion: CGFloat = indice.isMultiple(of: 2) ? 1 : -1
-				let fuerza = min(1, CGFloat(muestra.nivel) * (muestra.golpe ? 1.8 : 1))
-				puntos.append(CGPoint(x: x, y: eje + direccion * fuerza * amplitud))
+	func configurar(activo: Bool, pausado: Bool, reducirMovimiento: Bool) {
+		guard activo != self.activo || pausado != self.pausado || reducirMovimiento != self.reducirMovimiento else { return }
+		self.activo = activo
+		self.pausado = pausado
+		self.reducirMovimiento = reducirMovimiento
+		actualizarReposo()
+	}
+
+	private var animable: Bool { activo && !pausado && !reducirMovimiento }
+
+	private func recibir(_ muestras: [MuestraRitmo]) {
+		guard let ultima = muestras.last, ultima.instante != ultimoInstante else {
+			if muestras.isEmpty && enVivo {
+				enVivo = false
+				actualizarReposo()
 			}
+			return
 		}
-		puntos.append(CGPoint(x: tamano.width, y: eje))
-		ruta.move(to: puntos[0])
-		for indice in 1..<puntos.count {
-			let anterior = puntos[indice - 1]
-			let actual = puntos[indice]
-			let medio = CGPoint(x: (anterior.x + actual.x) / 2, y: (anterior.y + actual.y) / 2)
-			ruta.addQuadCurve(to: medio, control: anterior)
+		ultimoInstante = ultima.instante
+		guard animable else { return }
+		if !enVivo {
+			enVivo = true
+			barras.forEach { $0.removeAnimation(forKey: "reposo") }
 		}
-		ruta.addLine(to: puntos[puntos.count - 1])
+		let recientes = Array(muestras.suffix(barras.count))
 		CATransaction.begin()
-		CATransaction.setDisableActions(true)
-		linea.path = ruta
-		if estiloActivo != activa {
-			estiloActivo = activa
-			let intensidad: CGFloat = activa ? 1 : 0.38
-			degradado.colors = [
-				verde.withAlphaComponent(0).cgColor,
-				verde.withAlphaComponent(0.55 * intensidad).cgColor,
-				verde.withAlphaComponent(intensidad).cgColor,
-				verde.withAlphaComponent(0.7 * intensidad).cgColor
-			]
-			degradado.locations = [0, 0.3, 0.85, 1]
+		CATransaction.setAnimationDuration(0.12)
+		CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+		for (indice, barra) in barras.enumerated() {
+			let muestra = recientes[min(recientes.count - 1, (indice * 2 + 1) % recientes.count)]
+			let centro = 1 - abs(CGFloat(indice) - 2) * 0.15
+			let fuerza = min(1, CGFloat(muestra.nivel) * (muestra.golpe ? 1.6 : 1.1) * centro)
+			barra.transform = CATransform3DMakeScale(1, 0.22 + 0.78 * fuerza, 1)
 		}
 		CATransaction.commit()
+	}
+
+	private func actualizarReposo() {
+		guard !enVivo || !animable else { return }
+		CATransaction.begin()
+		CATransaction.setDisableActions(true)
+		for (indice, barra) in barras.enumerated() {
+			barra.removeAnimation(forKey: "reposo")
+			barra.transform = CATransform3DMakeScale(1, animable ? 0.4 : 0.25, 1)
+			barra.opacity = activo ? 1 : 0.5
+			guard animable else { continue }
+			let salto = CAKeyframeAnimation(keyPath: "transform.scale.y")
+			salto.values = Self.alturasReposo[indice]
+			salto.duration = 1.1 + Double(indice) * 0.07
+			salto.repeatCount = .infinity
+			salto.calculationMode = .cubic
+			barra.add(salto, forKey: "reposo")
+		}
+		CATransaction.commit()
+		if !animable { enVivo = false }
 	}
 }

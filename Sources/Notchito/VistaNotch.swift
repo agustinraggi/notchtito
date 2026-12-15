@@ -175,12 +175,13 @@ struct VistaNotch: View {
 
 			HStack(spacing: 0) {
 				if musicaEnAlas {
-					PulsoMusical(traza: ritmo.traza)
-						.frame(width: EstadoNotch.anchoPulso - 6, height: min(16, estado.altoNotch - 10))
-						.padding(.leading, 6)
+					PulsoMusical(traza: ritmo.traza, activo: musica.reproduciendo, pausado: estado.pausado)
+						.frame(maxWidth: .infinity, maxHeight: min(18, estado.altoNotch - 8))
+						.frame(minWidth: EstadoNotch.anchoPulso)
 						.transition(.opacity)
+				} else {
+					Spacer(minLength: 0)
 				}
-				Spacer(minLength: 0)
 				if !musicaEnAlas && !pomodoro.fase.visible && estado.mascotaVisible {
 					indicadorColapsado
 						.frame(width: EstadoNotch.ala)
