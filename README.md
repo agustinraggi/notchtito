@@ -10,9 +10,15 @@
 - **Tener la agenda a mano.** Consultá los calendarios de macOS, incluidos los de Google que tengas habilitados en Cuentas de Internet, y abrí los enlaces de tus reuniones.
 - **Usar la bandeja, los atajos y la cámara.** Arrastrá archivos al notch, organizá accesos a tus apps y carpetas, sacá fotos y consultá el estado de la Mac.
 
-## Cómo usarlo
+## Descarga e instalación
 
-Notchito está hecho con **SwiftUI y AppKit** para **macOS 14 o posterior**. Necesitás Swift y las herramientas de línea de comandos de Xcode para compilarlo. En una Mac sin notch físico, el panel aparece centrado en la barra superior.
+Descargá el ZIP para **macOS 14 o posterior**, descomprimilo y arrastrá `Notchito.app` a **Aplicaciones**. En una Mac sin notch físico, el panel aparece centrado en la barra superior. [Descargar la versión más reciente](https://github.com/agustinraggi/notchtito/releases/latest)
+
+La descarga usa una firma ad hoc y queda pendiente de notarización. Es posible que macOS pida una confirmación al abrirla por primera vez. [Ayuda de Apple para abrir apps descargadas](https://support.apple.com/es-la/102445)
+
+## Compilar desde el código
+
+Notchito está hecho con SwiftUI y AppKit. Para compilarlo necesitás Swift y las herramientas de línea de comandos de Xcode.
 
 ```sh
 git clone https://github.com/agustinraggi/notchtito.git
@@ -21,6 +27,10 @@ cd notchtito
 open Notchito.app
 ```
 
-El comando genera `Notchito.app` dentro del proyecto. Para instalarla desde el script, ejecutá `./crear-app.sh`.
+El comando genera `Notchito.app` dentro del proyecto. Podés agregar `--universal` para compilar para Apple Silicon e Intel, o ejecutar `./crear-app.sh` para compilar e instalar en tu Mac.
 
 Pasá el cursor por el notch para abrir el panel. Tocá el casco para ver a Vader y los controles del Pomodoro. En **Música → Activar pulso**, macOS te pedirá permiso para leer el audio de Spotify o Música. El pulso en vivo requiere macOS 14.2 o posterior.
+
+## En segundo plano
+
+Notchito recibe los cambios de reproducción de Spotify y Música mediante eventos de macOS. La cámara se activa al abrir su pestaña y el monitor solo consulta la lista de procesos con el panel **Sistema** abierto. Al pausar la música, el pulso deja de capturar audio.

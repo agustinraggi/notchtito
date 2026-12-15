@@ -374,7 +374,6 @@ final class Aplicacion: NSObject, NSApplicationDelegate, NSMenuDelegate {
 	}
 
 	private func ajustarMonitor(_ modo: ModoMonitor) {
-		if modo.detalle { monitor.leerTodoAhora() }
 		if modo.pausado || (!modo.vigilar && !modo.detalle) {
 			monitor.apagar()
 		} else {

@@ -1,13 +1,35 @@
 #!/bin/zsh
 set -e
 cd "$(dirname "$0")"
+solo_compilar=false
+universal=false
+for opcion in "$@"; do
+	case "$opcion" in
+		--solo-compilar) solo_compilar=true ;;
+		--universal) universal=true ;;
+		*) echo "Opción desconocida: $opcion" >&2; exit 2 ;;
+	esac
+done
+
 swift build -c release
+binarios="$(swift build -c release --show-bin-path)"
 rm -rf .build/icono
-.build/release/Notchito --icono .build/icono/Notchito.iconset
+"$binarios/Notchito" --icono .build/icono/Notchito.iconset
 APP="Notchito.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/Notchito "$APP/Contents/MacOS/Notchito"
+if $universal; then
+	case "$(uname -m)" in
+		arm64) arquitectura_alterna=x86_64 ;;
+		x86_64) arquitectura_alterna=arm64 ;;
+	esac
+	destino_alterno="$arquitectura_alterna-apple-macosx14.0"
+	swift build -c release --triple "$destino_alterno" --scratch-path .build/universal
+	binarios_alternos="$(swift build -c release --triple "$destino_alterno" --scratch-path .build/universal --show-bin-path)"
+	lipo -create "$binarios/Notchito" "$binarios_alternos/Notchito" -output "$APP/Contents/MacOS/Notchito"
+else
+	cp "$binarios/Notchito" "$APP/Contents/MacOS/Notchito"
+fi
 iconutil -c icns .build/icono/Notchito.iconset -o "$APP/Contents/Resources/Notchito.icns"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -20,8 +42,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 	<key>CFBundleExecutable</key><string>Notchito</string>
 	<key>CFBundleIconFile</key><string>Notchito</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>3.0.0</string>
-	<key>CFBundleVersion</key><string>3</string>
+	<key>CFBundleShortVersionString</key><string>3.0.1</string>
+	<key>CFBundleVersion</key><string>4</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSUIElement</key><true/>
 	<key>NSAppleEventsUsageDescription</key><string>Notchito controla Spotify y Música desde el notch.</string>
@@ -33,7 +55,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 codesign --force --deep --sign - "$APP"
-if [[ "${1:-}" == "--solo-compilar" ]]; then
+if $solo_compilar; then
 	echo "Listo: $PWD/$APP"
 	exit 0
 fi

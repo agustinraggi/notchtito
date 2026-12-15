@@ -285,12 +285,13 @@ final class VistaMascota: VistaAnimada {
 
 	required init?(coder: NSCoder) { nil }
 
-	private var diseno: DisenoMascota? { tipo?.diseno }
+	private var diseno: DisenoMascota?
 
 	func configurar(_ nuevo: TipoMascota) {
 		guard nuevo != tipo else { return }
 		tipo = nuevo
 		let d = nuevo.diseno
+		diseno = d
 		cuerpo.sublayers?.forEach { $0.removeFromSuperlayer() }
 		ojos.sublayers?.forEach { $0.removeFromSuperlayer() }
 		cuerpo.removeAllAnimations()
@@ -352,22 +353,24 @@ final class VistaMascota: VistaAnimada {
 		cuerpo.bounds = CGRect(x: 0, y: 0, width: 24 * e, height: 18 * e)
 		cuerpo.position = CGPoint(x: bounds.midX, y: bounds.midY)
 		ojos.frame = cuerpo.bounds
-		var escalar = CGAffineTransform(scaleX: e, y: e)
-		for (capa, parte) in capasPartes {
-			capa.bounds = cuerpo.bounds
-			let pivote = parte.pivote ?? CGPoint(x: 12, y: 9)
-			capa.anchorPoint = CGPoint(x: pivote.x / 24, y: pivote.y / 18)
-			capa.position = CGPoint(x: pivote.x * e, y: pivote.y * e)
-			capa.path = parte.camino.copy(using: &escalar)
-			capa.lineWidth = parte.grosor * e
-		}
-		for (capa, camino) in capasOjos {
-			let caja = camino.boundingBox
-			var mover = CGAffineTransform(translationX: -caja.minX, y: -caja.minY).concatenating(CGAffineTransform(scaleX: e, y: e))
-			capa.bounds = CGRect(x: 0, y: 0, width: caja.width * e, height: caja.height * e)
-			capa.path = camino.copy(using: &mover)
-			capa.position = CGPoint(x: caja.midX * e, y: caja.midY * e)
-			capa.shadowRadius = 1.8 * e
+		if pendientes {
+			var escalar = CGAffineTransform(scaleX: e, y: e)
+			for (capa, parte) in capasPartes {
+				capa.bounds = cuerpo.bounds
+				let pivote = parte.pivote ?? CGPoint(x: 12, y: 9)
+				capa.anchorPoint = CGPoint(x: pivote.x / 24, y: pivote.y / 18)
+				capa.position = CGPoint(x: pivote.x * e, y: pivote.y * e)
+				capa.path = parte.camino.copy(using: &escalar)
+				capa.lineWidth = parte.grosor * e
+			}
+			for (capa, camino) in capasOjos {
+				let caja = camino.boundingBox
+				var mover = CGAffineTransform(translationX: -caja.minX, y: -caja.minY).concatenating(CGAffineTransform(scaleX: e, y: e))
+				capa.bounds = CGRect(x: 0, y: 0, width: caja.width * e, height: caja.height * e)
+				capa.path = camino.copy(using: &mover)
+				capa.position = CGPoint(x: caja.midX * e, y: caja.midY * e)
+				capa.shadowRadius = 1.8 * e
+			}
 		}
 		CATransaction.commit()
 		if pendientes {

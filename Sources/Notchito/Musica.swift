@@ -91,9 +91,10 @@ final class ControlMusica: ObservableObject {
 		}
 		let revisionActual = revision
 		cola.async { [weak self] in
+			guard let self else { return }
 			var elegido: (Reproductor, NSAppleEventDescriptor)?
 			for reproductor in candidatos {
-				guard let respuesta = Self.correr(reproductor.scriptEstado) else { continue }
+				guard let respuesta = self.correr(reproductor.scriptEstado) else { continue }
 				let estado = respuesta.atIndex(1)?.stringValue?.lowercased() ?? ""
 				if estado == "playing" {
 					elegido = (reproductor, respuesta)
@@ -101,7 +102,7 @@ final class ControlMusica: ObservableObject {
 				}
 				if elegido == nil && estado != "stopped" { elegido = (reproductor, respuesta) }
 			}
-			DispatchQueue.main.async {
+			DispatchQueue.main.async { [weak self] in
 				guard let self, self.revision == revisionActual else { return }
 				self.aplicar(elegido)
 			}
@@ -127,7 +128,7 @@ final class ControlMusica: ObservableObject {
 		posicion = destino
 		fechaPosicion = Date()
 		objectWillChange.send()
-		enviar("set player position to \(destino)")
+		enviar("set player position to \(destino)", reutilizar: false)
 	}
 
 	func abrir(_ reproductor: Reproductor) {
@@ -180,8 +181,9 @@ final class ControlMusica: ObservableObject {
 		let cambio = reproductor != origen || cancion?.clave != nueva.clave
 		posicion = posicionNueva ?? (cambio ? 0 : posicionActual())
 		fechaPosicion = Date()
-		reproductor = origen
-		reproduciendo = estado == "playing"
+		if reproductor != origen { reproductor = origen }
+		let sonando = estado == "playing"
+		if reproduciendo != sonando { reproduciendo = sonando }
 		if cambio { cargarPortada(nueva.id, de: origen) }
 		if cancion != nueva { cancion = nueva } else { objectWillChange.send() }
 	}
@@ -198,9 +200,9 @@ final class ControlMusica: ObservableObject {
 	private func leerPosicion(_ origen: Reproductor) {
 		let revisionActual = revision
 		cola.async { [weak self] in
-			guard origen.abierto,
-				  let valor = Self.correr("tell application \"\(origen.nombreScript)\" to return player position")?.doubleValue else { return }
-			DispatchQueue.main.async {
+			guard let self, origen.abierto,
+				  let valor = self.correr("tell application \"\(origen.nombreScript)\" to return player position")?.doubleValue else { return }
+			DispatchQueue.main.async { [weak self] in
 				guard let self, self.revision == revisionActual else { return }
 				self.posicion = valor
 				self.fechaPosicion = Date()
@@ -214,23 +216,23 @@ final class ControlMusica: ObservableObject {
 		solicitudPortada = solicitud
 		portada = nil
 		cola.async { [weak self] in
-			guard origen.abierto else { return }
+			guard let self, origen.abierto else { return }
 			switch origen {
 			case .spotify:
-				guard let respuesta = Self.correr("tell application \"Spotify\" to tell current track to return {id, artwork url}"),
+				guard let respuesta = self.correr("tell application \"Spotify\" to tell current track to return {id, artwork url}"),
 					  id.isEmpty || respuesta.atIndex(1)?.stringValue == id,
 					  let texto = respuesta.atIndex(2)?.stringValue,
 					  let url = URL(string: texto) else { return }
-				URLSession.shared.dataTask(with: url) { datos, _, _ in
+				URLSession.shared.dataTask(with: url) { [weak self] datos, _, _ in
 					guard let datos, let imagen = NSImage(data: datos) else { return }
 					self?.publicarPortada(Self.reducir(imagen), solicitud: solicitud)
 				}.resume()
 			case .musica:
-				guard let respuesta = Self.correr("tell application \"Music\" to tell current track to return {persistent ID, data of artwork 1}"),
+				guard let respuesta = self.correr("tell application \"Music\" to tell current track to return {persistent ID, data of artwork 1}"),
 					  id.isEmpty || respuesta.atIndex(1)?.stringValue == id,
 					  let datos = respuesta.atIndex(2)?.data,
 					  let imagen = NSImage(data: datos) else { return }
-				self?.publicarPortada(Self.reducir(imagen), solicitud: solicitud)
+				self.publicarPortada(Self.reducir(imagen), solicitud: solicitud)
 			}
 		}
 	}
@@ -242,24 +244,24 @@ final class ControlMusica: ObservableObject {
 		}
 	}
 
-	private func enviar(_ orden: String) {
+	private func enviar(_ orden: String, reutilizar: Bool = true) {
 		guard let reproductor, reproductor.abierto else { return }
-		cola.async {
-			_ = Self.correr("tell application \"\(reproductor.nombreScript)\" to \(orden)")
+		cola.async { [weak self] in
+			_ = self?.correr("tell application \"\(reproductor.nombreScript)\" to \(orden)", reutilizar: reutilizar)
 		}
 	}
 
-	private static var compilados: [String: NSAppleScript] = [:]
+	private var compilados: [String: NSAppleScript] = [:]
 
-	private static func correr(_ fuente: String) -> NSAppleEventDescriptor? {
+	private func correr(_ fuente: String, reutilizar: Bool = true) -> NSAppleEventDescriptor? {
 		let script: NSAppleScript
-		if let guardado = compilados[fuente] {
+		if reutilizar, let guardado = compilados[fuente] {
 			script = guardado
 		} else {
 			guard let nuevo = NSAppleScript(source: fuente) else { return nil }
 			var errorCompilar: NSDictionary?
 			guard nuevo.compileAndReturnError(&errorCompilar) else { return nil }
-			compilados[fuente] = nuevo
+			if reutilizar { compilados[fuente] = nuevo }
 			script = nuevo
 		}
 		var error: NSDictionary?

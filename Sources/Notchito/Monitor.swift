@@ -55,6 +55,10 @@ final class MonitorSistema: ObservableObject {
 		let intervalo: TimeInterval = detalle ? 1.5 : 5
 		if let temporizador, temporizador.timeInterval == intervalo { return }
 		temporizador?.invalidate()
+		if detalle {
+			vueltas = 0
+			bytesAnteriores = nil
+		}
 		let nuevo = Timer(timeInterval: intervalo, repeats: true) { [weak self] _ in self?.medir() }
 		nuevo.tolerance = intervalo * 0.25
 		RunLoop.main.add(nuevo, forMode: .common)
@@ -63,6 +67,7 @@ final class MonitorSistema: ObservableObject {
 	}
 
 	func apagar() {
+		detalleActivo = false
 		temporizador?.invalidate()
 		temporizador = nil
 		ticksAnteriores = nil
@@ -82,16 +87,11 @@ final class MonitorSistema: ObservableObject {
 		}
 		if detalleActivo {
 			leerRed()
-			if vueltas % 2 == 1 { leerProcesos() }
+			if vueltas % 4 == 1 { leerProcesos() }
 			if vueltas % 10 == 1 { leerDisco() }
 			if vueltas % 5 == 1 { leerBateria() }
 		}
 		revisarSobrecarga()
-	}
-
-	func leerTodoAhora() {
-		leerDisco()
-		leerBateria()
 	}
 
 	private func leerCPU() -> Double? {
@@ -191,7 +191,7 @@ final class MonitorSistema: ObservableObject {
 			let proceso = Process()
 			let salida = Pipe()
 			proceso.executableURL = URL(fileURLWithPath: "/bin/ps")
-			proceso.arguments = ["-Aceo", "pcpu=,rss=,comm=", "-r"]
+			proceso.arguments = ["-Aceo", "pcpu=,rss=,comm="]
 			proceso.standardOutput = salida
 			proceso.standardError = Pipe()
 			var lineas: [Substring] = []
@@ -211,6 +211,8 @@ final class MonitorSistema: ObservableObject {
 			let ordenados = agrupados.sorted { $0.value.cpu > $1.value.cpu }.prefix(5)
 			DispatchQueue.main.async {
 				guard let self else { return }
+				self.leyendoProcesos = false
+				guard self.detalleActivo else { return }
 				let apps = NSWorkspace.shared.runningApplications
 				self.procesos = ordenados.map { nombre, valores in
 					let app = apps.first { $0.localizedName == nombre || $0.executableURL?.lastPathComponent == nombre }
@@ -222,7 +224,6 @@ final class MonitorSistema: ObservableObject {
 						icono: app?.icon
 					)
 				}
-				self.leyendoProcesos = false
 			}
 		}
 	}
